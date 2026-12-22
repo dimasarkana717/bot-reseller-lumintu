@@ -28,7 +28,9 @@ def get_products():
                     if method.lower() in ("get","post","put","patch","delete"):
                         all_paths.append(f"{method.upper()} {path}")
             print("\n".join(all_paths),flush=True)
-            return None,200,("SEMUA ENDPOINT:\n"+"\n".join(all_paths))[:3800]
+            non_admin=[p for p in all_paths if "/admin/" not in p and not p.endswith("/admin") and not p.endswith("/admin/")]
+            print("NON ADMIN:\n"+"\n".join(non_admin),flush=True)
+            return None,200,("ENDPOINT NON-ADMIN ("+str(len(non_admin))+"):\n"+"\n".join(non_admin))[:3800]
     return None,0,"OpenAPI tidak ketemu:\n"+"\n".join(lines)
 
 def format_price(v):
