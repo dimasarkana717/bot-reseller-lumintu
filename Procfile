@@ -1,1 +1,1 @@
-web: python bot_reseller_lumintu.py
+worker: python bot_reseller_lumintu.py
