@@ -7,61 +7,29 @@ TELEGRAM_TOKEN = os.getenv("TELEGRAM_TOKEN", "")
 API_KEY = os.getenv("BOT_KEY") or os.getenv("API_KEY", "")
 BASE_URL = os.getenv("BASE_URL", "https://lumintudigital.id").rstrip("/")
 
-CANDIDATE_ENDPOINTS = [
-    "/api/v1/reseller/products",
-    "/api/v1/products",
-    "/api/v1/catalog",
-    "/api/v1/reseller/catalog",
-    "/api/v1/me/products",
-    "/api/v1/bots/me/products",
-    "/api/v1/store/products",
-    "/api/v1/tenant/products",
-    "/api/v1/reseller/me",
-    "/api/v1/me",
-    "/api/v1/profile",
-    "/api/v1/balance",
-    "/api/v1/reseller/balance",
-]
-
-def probe():
-    headers_variants = [
-        {"X-API-Key": API_KEY, "Accept": "application/json"},
-        {"Authorization": f"Bearer {API_KEY}", "Accept": "application/json"},
-        {"X-API-Key": API_KEY, "Authorization": f"Bearer {API_KEY}", "Accept": "application/json"},
-    ]
-    results = []
-    for ep in CANDIDATE_ENDPOINTS:
-        for hi, headers in enumerate(headers_variants):
-            try:
-                r = requests.get(f"{BASE_URL}{ep}", headers=headers, timeout=10)
-            except Exception as e:
-                results.append(f"{ep} h{hi} ERROR {e}")
-                continue
-            snippet = r.text[:300].replace("\n", " ")
-            print(f"PROBE {ep} header{hi} -> {r.status_code} {snippet}", flush=True)
-            results.append(f"{r.status_code} {ep} h{hi}: {snippet[:180]}")
-            if r.status_code == 200 and len(r.text) > 10 and r.text.strip() != "[]":
-                return ep, headers, r
-            if hi == 0 and r.status_code == 404:
-                break
-    return None, None, results
-
+OPENAPI_CANDIDATES = ["/openapi.json","/api/openapi.json","/api/v1/openapi.json","/docs/openapi.json","/api/docs/openapi.json"]
 def get_products():
-    ep, headers, r = probe()
-    if ep is None:
-        return None, 0, "\n".join(r)[:3500]
-    print(f"ENDPOINT KETEMU: {ep}", flush=True)
-    try:
-        data = r.json()
-    except:
-        return None, r.status_code, r.text[:500]
-    if isinstance(data, dict):
-        products = data.get("data") or data.get("products") or data.get("items") or data.get("catalog") or []
-        if not products and ("name" in data or "balance" in data):
-            return None, r.status_code, f"Endpoint ketemu {ep} tapi isinya bukan produk:\n{r.text[:1000]}"
-    else:
-        products = data
-    return products, r.status_code, ep
+    lines=[]
+    for ep in OPENAPI_CANDIDATES:
+        try:
+            r=requests.get(f"{BASE_URL}{ep}",timeout=15)
+        except Exception as e:
+            lines.append(f"ERROR {ep} {e}"); continue
+        print(f"OPENAPI {ep} -> {r.status_code} {r.text[:200]}",flush=True)
+        lines.append(f"{r.status_code} {ep}")
+        if r.status_code==200:
+            try: spec=r.json()
+            except: continue
+            paths=spec.get("paths",{})
+            if not paths: continue
+            all_paths=[]
+            for path,methods in sorted(paths.items()):
+                for method in methods.keys():
+                    if method.lower() in ("get","post","put","patch","delete"):
+                        all_paths.append(f"{method.upper()} {path}")
+            print("\n".join(all_paths),flush=True)
+            return None,200,("SEMUA ENDPOINT:\n"+"\n".join(all_paths))[:3800]
+    return None,0,"OpenAPI tidak ketemu:\n"+"\n".join(lines)
 
 def format_price(v):
     try:
