@@ -1,9 +1,8 @@
-1. Upload semua file ini ke GitHub repo bot kamu (timpa yang lama)
-2. Di Railway > Variables isi:
-   TELEGRAM_TOKEN = token dari BotFather untuk @digitalare_bot
-   BOT_KEY = API Key BARU dari bot Estoredigital (jangan pakai yang bocor di screenshot)
-   BASE_URL = https://lumintudigital.id
-3. Redeploy di Railway
-4. Tes di Telegram: /start > Lihat Katalog
+Versi diagnosa reseller Lumintu
+Variables Railway:
+TELEGRAM_TOKEN=token BotFather bot kamu
+BOT_KEY=API Key lum_live_... BARU dari bot Lumintu/Estoredigital
+BASE_URL=https://lumintudigital.id
 
-Endpoint yang dipakai: GET /api/v1/admin/products dengan header X-API-Key
+Klik Lihat Katalog, bot akan probe endpoint reseller dan lapor hasilnya.
+Screenshot hasil diagnosanya, jangan screenshot API key.

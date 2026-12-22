@@ -7,20 +7,61 @@ TELEGRAM_TOKEN = os.getenv("TELEGRAM_TOKEN", "")
 API_KEY = os.getenv("BOT_KEY") or os.getenv("API_KEY", "")
 BASE_URL = os.getenv("BASE_URL", "https://lumintudigital.id").rstrip("/")
 
+CANDIDATE_ENDPOINTS = [
+    "/api/v1/reseller/products",
+    "/api/v1/products",
+    "/api/v1/catalog",
+    "/api/v1/reseller/catalog",
+    "/api/v1/me/products",
+    "/api/v1/bots/me/products",
+    "/api/v1/store/products",
+    "/api/v1/tenant/products",
+    "/api/v1/reseller/me",
+    "/api/v1/me",
+    "/api/v1/profile",
+    "/api/v1/balance",
+    "/api/v1/reseller/balance",
+]
+
+def probe():
+    headers_variants = [
+        {"X-API-Key": API_KEY, "Accept": "application/json"},
+        {"Authorization": f"Bearer {API_KEY}", "Accept": "application/json"},
+        {"X-API-Key": API_KEY, "Authorization": f"Bearer {API_KEY}", "Accept": "application/json"},
+    ]
+    results = []
+    for ep in CANDIDATE_ENDPOINTS:
+        for hi, headers in enumerate(headers_variants):
+            try:
+                r = requests.get(f"{BASE_URL}{ep}", headers=headers, timeout=10)
+            except Exception as e:
+                results.append(f"{ep} h{hi} ERROR {e}")
+                continue
+            snippet = r.text[:300].replace("\n", " ")
+            print(f"PROBE {ep} header{hi} -> {r.status_code} {snippet}", flush=True)
+            results.append(f"{r.status_code} {ep} h{hi}: {snippet[:180]}")
+            if r.status_code == 200 and len(r.text) > 10 and r.text.strip() != "[]":
+                return ep, headers, r
+            if hi == 0 and r.status_code == 404:
+                break
+    return None, None, results
+
 def get_products():
-    url = f"{BASE_URL}/api/v1/admin/products"
-    headers = {"X-API-Key": API_KEY, "Accept": "application/json"}
-    r = requests.get(url, headers=headers, timeout=20)
-    print(f"GET {url} -> {r.status_code}", flush=True)
-    print(f"Respon: {r.text[:1000]}", flush=True)
-    if r.status_code != 200:
+    ep, headers, r = probe()
+    if ep is None:
+        return None, 0, "\n".join(r)[:3500]
+    print(f"ENDPOINT KETEMU: {ep}", flush=True)
+    try:
+        data = r.json()
+    except:
         return None, r.status_code, r.text[:500]
-    data = r.json()
     if isinstance(data, dict):
-        products = data.get("data") or data.get("products") or data.get("items") or []
+        products = data.get("data") or data.get("products") or data.get("items") or data.get("catalog") or []
+        if not products and ("name" in data or "balance" in data):
+            return None, r.status_code, f"Endpoint ketemu {ep} tapi isinya bukan produk:\n{r.text[:1000]}"
     else:
         products = data
-    return products, r.status_code, ""
+    return products, r.status_code, ep
 
 def format_price(v):
     try:
@@ -46,7 +87,7 @@ async def katalog(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await query.edit_message_text(f"❌ Gagal ambil produk.\n\nError: {e}")
         return
     if products is None:
-        await query.edit_message_text(f"❌ Katalog kosong / gagal ambil produk.\n\nStatus API: {status}\nRespon: {err}\n\nCek BOT_KEY kamu di Railway sudah benar belum.")
+        await query.edit_message_text(f"❌ Belum ketemu endpoint reseller.\n\nHasil diagnosa:\n{err}")
         return
     if not products:
         await query.edit_message_text(f"❌ Katalog kosong / gagal ambil produk.\n\nStatus API: {status}\nRespon: []\n\nCek BOT_KEY kamu sudah benar belum.")
